@@ -2,7 +2,7 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = { user: null, authMode: 'login', searchBusy: false, toastTimer: null, currentProduct: null, currentBarcode: '', previewURL: '', pendingImage: null, scanToken: 0, scanBusy: false, searchAttempts: Object.create(null), searchCandidates: Object.create(null), searchCache: Object.create(null), compareProducts: [] };
+const state = { user: null, authMode: 'login', searchBusy: false, toastTimer: null, currentProduct: null, currentBarcode: '', previewURL: '', pendingImage: null, scanToken: 0, scanBusy: false, searchAttempts: Object.create(null), searchCandidates: Object.create(null), searchCache: Object.create(null), compareProducts: [], alternativeToken: 0 };
 const USERS_KEY = 'gidaokur.accounts.v1';
 const SESSION_KEY = 'gidaokur.session.v1';
 const OFF_ROOT = 'https://world.openfoodfacts.org';
@@ -250,6 +250,7 @@ function updateProfileUI() {
   $('#allergenForm').hidden = !loggedIn;
   $('#rewardPanel').hidden = !loggedIn;
   $('#logoutButton').hidden = !loggedIn;
+  renderPersonalScore();
   if (!loggedIn) return;
   const selected = new Set(state.user.allergens || []);
   $$('.allergen-options input').forEach(input => { input.checked = selected.has(input.value); });
@@ -534,6 +535,38 @@ function showRepeatSearchPrompt(query, attempts, candidate) {
   }).filter(x => x !== null);
   return rated.length ? Math.round(rated.reduce((a,b)=>a+b,0)/rated.length) : null;
 }
+const PERSONAL_CHOICES_KEY = 'gidaokur.personal-choices.v1';
+function readPersonalChoices() {
+  try { const value=JSON.parse(localStorage.getItem(PERSONAL_CHOICES_KEY)||'[]'); return Array.isArray(value)?value.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(Number(x.score))):[]; }
+  catch (_) { return []; }
+}
+function renderPersonalScore() {
+  const choices=readPersonalChoices();
+  const average=choices.length?Math.round(choices.reduce((sum,item)=>sum+Number(item.score),0)/choices.length):null;
+  document.querySelectorAll('.personal-score-widget').forEach(widget=>{
+    const value=widget.querySelector('[data-personal-average]'),count=widget.querySelector('[data-personal-count]');
+    const progress=widget.querySelector('[data-personal-progress]'),list=widget.querySelector('[data-personal-list]');
+    const badges=widget.querySelector('[data-personal-badges]'),note=widget.querySelector('[data-personal-note]');
+    if(value)value.textContent=average===null?'—':String(average);
+    if(count)count.textContent=choices.length+' '+(choices.length===1?'ürün seçildi':'ürün seçildi');
+    if(progress){progress.style.width=(average===null?0:average)+'%';progress.setAttribute('aria-valuenow',String(average||0));}
+    if(note)note.textContent=choices.length?'Ortalaman, seçtiğin ürünlerin etiket puanlarından hesaplanır.':'Bir ürünü incele ve “Seçimlerime ekle” düğmesine bas; ilk puanın burada görünsün.';
+    if(list)list.innerHTML=choices.slice(-4).reverse().map(item=>'<li><span>'+escapeHTML(item.name)+'</span><b>'+escapeHTML(String(item.score))+'</b></li>').join('')||'<li class="score-empty">Henüz ürün seçmedin.</li>';
+    if(badges)badges.innerHTML=[[1,'İlk seçim'],[3,'3 ürün'],[5,'5 ürün'],[10,'10 ürün']].map(([n,label])=>'<span class="score-badge'+(choices.length>=n?' is-earned':'')+'">'+(choices.length>=n?'★':'☆')+' '+label+'</span>').join('');
+  });
+}
+function addPersonalChoice(product) {
+  const score=compareScore(product);
+  if(score===null){showToast('Bu üründe puanı hesaplayacak yeterli besin verisi yok.');return;}
+  const name=productTitle(product),code=String(product.code||''),key=code||normalizedText(name);
+  const choices=readPersonalChoices().filter(item=>(item.code||normalizedText(item.name))!==key);
+  choices.push({code,name,score,addedAt:Date.now()});
+  try{localStorage.setItem(PERSONAL_CHOICES_KEY,JSON.stringify(choices.slice(-30)));}
+  catch(_){showToast('Seçim kaydedilemedi. Tarayıcı depolama alanını kontrol et.');return;}
+  renderPersonalScore();
+  const average=Math.round(choices.reduce((sum,item)=>sum+Number(item.score),0)/choices.length);
+  showToast('Seçimlerine eklendi! Yeni ortalaman '+average+'/100.');
+}
 function comparisonHTML(products) {
   if (!products.length) return '';
   const entries = products.map(p => {
@@ -551,11 +584,33 @@ function alternativeIdeas(product) {
   if (/chocolate|çikolata|bar|cocoa/.test(text)) return ['Lifalif Bar','Züber Bar','Protein Ocean Bar','Nesfit Bar'];
   return [];
 }
+async function recommendBetterAlternative(product, barcode) {
+  const target=$('#gkBetterAlternative'); if(!target)return;
+  const token=++state.alternativeToken,baseline=compareScore(product);
+  if(baseline===null){target.innerHTML='<p class="alternative-status">Bu üründe öneri puanı oluşturacak kadar besin verisi yok.</p>';return;}
+  if(baseline>=100){target.innerHTML='<p class="alternative-status">Bu dört göstergeye göre puanın zaten en üst aralıkta. Daha yüksek puanlı alternatif gösteremiyoruz.</p>';return;}
+  const ideas=alternativeIdeas(product);
+  if(!ideas.length){target.innerHTML='<p class="alternative-status">Bu ürün kategorisi için henüz alternatif listemiz yok.</p>';return;}
+  target.innerHTML='<p class="alternative-status">Benzer ürünleri kontrol edip daha yüksek etiket puanlı seçeneği arıyoruz…</p>';
+  try{
+    const results=await Promise.all(ideas.map(async name=>{
+      const key=name.toLocaleLowerCase('tr-TR'); let products=state.searchCache[key];
+      if(!products){const result=await appRequest('/api/search?q='+encodeURIComponent(name),{headers:{}});products=Array.isArray(result.products)?result.products:[];state.searchCache[key]=products;}
+      return products;
+    }));
+    if(token!==state.alternativeToken||state.currentBarcode!==barcode||state.currentProduct!==product)return;
+    const candidates=results.flat().filter(candidate=>candidate&&candidate.code&&String(candidate.code)!==String(product.code||barcode)).map(candidate=>({product:candidate,score:compareScore(candidate)})).filter(row=>row.score!==null&&row.score>baseline).sort((a,b)=>b.score-a.score);
+    const best=candidates[0];
+    if(!best){target.innerHTML='<p class="alternative-status">Öneri listemizde bu puandan yüksek bir ürün kaydı bulamadık. Alternatifleri arayıp etiket değerlerini karşılaştırabilirsin.</p>';return;}
+    target.innerHTML='<div class="alternative-result"><span class="alternative-kicker">DAHA YÜKSEK ETİKET PUANI</span><div><b>'+escapeHTML(productTitle(best.product))+'</b><small>'+escapeHTML(best.product.brands||'Marka bilgisi yok')+'</small></div><strong>'+best.score+'/100 <small>+'+(best.score-baseline)+' puan</small></strong><button type="button" class="button button-dark" id="openBetterAlternative">Alternatifi incele ↗</button><p>Şeker, tuz, yağ ve doymuş yağ göstergelerinde puanı daha yüksek. Bu ölçütlere dayalı öneridir; sağlık tavsiyesi değildir.</p></div>';
+    $('#openBetterAlternative',target).addEventListener('click',()=>loadProduct(String(best.product.code)));
+  }catch(_){if(token===state.alternativeToken&&state.currentProduct===product)target.innerHTML='<p class="alternative-status">Şu an alternatif ürün verisine ulaşılamadı. Önerileri arayıp değerleri karşılaştırabilirsin.</p>';}
+}
 function comparisonActionsHTML(product) {
   const barcode=String(product.code||'');
-  const chosen=state.compareProducts.some(p=>String(p.code||'')===barcode && barcode);
-  const ideas=alternativeIdeas(product);
-  return '<div class="gk-compare-actions"><button type="button" class="button button-dark" id="addCompareButton">'+(chosen?'Karşılaştırmada':'Karşılaştırmaya ekle')+' <span aria-hidden="true">＋</span></button><span>İki ürünü seç, değerleri yan yana gör.</span></div>'+(ideas.length?'<section class="gk-alternatives"><div><span>BENZER ÜRÜN FİKİRLERİ</span><h4>Başka neler var?</h4><p>Bunlar öneri aramalarıdır; değerleri ürün kaydından kontrol et.</p></div><div class="gk-chips">'+ideas.map(n=>'<button type="button" data-alt-search="'+escapeHTML(n)+'">'+escapeHTML(n)+' ↗</button>').join('')+'</div></section>':'')+comparisonHTML(state.compareProducts);
+  const chosen=state.compareProducts.some(p=>String(p.code||'')===barcode&&barcode);
+  const ideas=alternativeIdeas(product),score=compareScore(product);
+  return '<div class="gk-compare-actions"><button type="button" class="button button-dark" id="addCompareButton">'+(chosen?'Karşılaştırmada':'Karşılaştırmaya ekle')+' <span aria-hidden="true">＋</span></button><button type="button" class="button button-lime" id="recordPersonalChoice" '+(score===null?'disabled':'')+'>Seçimlerime ekle · '+(score===null?'puan yok':score+'/100')+'</button><span>Ürünü seçtikçe kişisel ortalaman güncellenir.</span></div><div id="gkBetterAlternative" class="gk-better-alternative" aria-live="polite"></div>'+(ideas.length?'<section class="gk-alternatives"><div><span>BENZER ÜRÜN FİKİRLERİ</span><h4>Başka neler var?</h4><p>Öneri aramaları. Ürün değerlerini kayıttan kontrol et.</p></div><div class="gk-chips">'+ideas.map(n=>'<button type="button" data-alt-search="'+escapeHTML(n)+'">'+escapeHTML(n)+' ↗</button>').join('')+'</div></section>':'')+comparisonHTML(state.compareProducts);
 }
 function renderProduct(product, barcode, shouldScroll = true) {
   state.currentProduct = product;
@@ -590,6 +645,12 @@ function renderProduct(product, barcode, shouldScroll = true) {
       '<div class="detail-footer"><span>' + (isManual ? 'Kaynak: senin ambalajdan girdiğin bilgiler · bağımsız doğrulama yapılmadı.' : 'Veri kaynağı: Open Food Facts · Topluluk tarafından eklenir, eksik/hatalı olabilir.') + '</span>' + (barcode ? '<a class="off-link" href="https://world.openfoodfacts.org/product/' + encodeURIComponent(barcode) + '" target="_blank" rel="noreferrer">Kaynak kaydı ↗</a>' : '') + '</div>' +
     '</div>';
   panel.hidden = false;
+  const compareButton=$('#addCompareButton',panel);
+  if(compareButton)compareButton.addEventListener('click',()=>{const key=String(product.code||barcode||product.product_name||'');if(state.compareProducts.some(p=>String(p.code||p.product_name||'')===key)){showToast('Bu ürün zaten karşılaştırmada.');return;}if(state.compareProducts.length>=2)state.compareProducts.shift();state.compareProducts.push(product);renderProduct(product,barcode,false);showToast(state.compareProducts.length===2?'Karşılaştırma hazır.':'Bir ürün daha seç.');});
+  const choiceButton=$('#recordPersonalChoice',panel);
+  if(choiceButton)choiceButton.addEventListener('click',()=>addPersonalChoice(product));
+  $('.gk-chips [data-alt-search]',panel).forEach(button=>button.addEventListener('click',()=>{$('#productQuery').value=button.dataset.altSearch;searchProducts(button.dataset.altSearch);document.querySelector('#searchForm').scrollIntoView({behavior:'smooth',block:'center'});}));
+  if(!isManual)recommendBetterAlternative(product,barcode);
   if (shouldScroll) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function loadProduct(barcode) {
