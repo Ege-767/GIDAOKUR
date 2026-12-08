@@ -2,7 +2,7 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = { user: null, authMode: 'login', searchBusy: false, toastTimer: null, currentProduct: null, currentBarcode: '', previewURL: '', pendingImage: null, scanToken: 0, scanBusy: false, searchAttempts: Object.create(null), searchCandidates: Object.create(null), searchCache: Object.create(null), compareProducts: [], alternativeToken: 0 };
+const state = { user: null, authMode: 'login', searchBusy: false, toastTimer: null, currentProduct: null, currentBarcode: '', previewURL: '', pendingImage: null, scanToken: 0, scanBusy: false, ocrWorker: null, ocrWorkerPromise: null, searchAttempts: Object.create(null), searchCandidates: Object.create(null), searchCache: Object.create(null), compareProducts: [], alternativeToken: 0 };
 const USERS_KEY = 'gidaokur.accounts.v1';
 const SESSION_KEY = 'gidaokur.session.v1';
 const OFF_ROOT = 'https://world.openfoodfacts.org';
@@ -726,12 +726,43 @@ async function searchProducts(query) {
     setBusy(false);
     if (isTextSearch && textSearchSucceeded && attempts >= 10) showRepeatSearchPrompt(cleaned, attempts, state.searchCandidates[searchKey] || null);
   }
-}function ocrProductQuery(text) {
-  const ignored = /^(içindekiler|ingredients|besin değerleri|nutrition|nutrition facts|enerji|energy|şeker|sugars|yağ|fat|protein|karbonhidrat|carbohydrate|tuz|salt|net miktar|net weight|son tüketim|best before)\b/i;
-  const lines = String(text || '').split(/\r?\n/)
-    .map(line => line.replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü% ]/g, ' ').replace(/\s+/g, ' ').trim())
-    .filter(line => line.length >= 3 && !ignored.test(line) && !/^\d+(?:[.,]\d+)?\s?(?:g|kg|ml|cl|l|kcal)$/i.test(line));
-  return lines.slice(0, 3).join(' ').slice(0, 80).trim();
+}function ocrProductQuery(input) {
+  const data=input&&typeof input==='object'?input:null;
+  const source=data&&Array.isArray(data.lines)&&data.lines.length?data.lines.map(line=>({text:String(line.text||''),confidence:Number(line.confidence)||0,top:Number(line.bbox&&line.bbox.y0)||0})):String(data&&data.text||input||'').split(/\r?\n/).map((text,index)=>({text,confidence:0,top:index}));
+  const noise=/\b(içindekiler|ingredients|besin değerleri|nutrition|nutrition facts|enerji|energy|şeker|sugars|yağ|fat|protein|karbonhidrat|carbohydrate|tuz|salt|net miktar|net weight|son tüketim|best before|tavsiye edilen|saklama koşulları|kcal|kj|mg|günlük değer|per 100|100 g|100 ml|alerjen|allergen|üretici|manufacturer|www\.)\b/i;
+  const hints=/\b(bar|yulaf|granola|çikolata|cips|kraker|bisküvi|yoğurt|süt|kefir|meyve|fındık|kuruyemiş|protein|wafer|bitter|kakaolu|çilek|muz|vanilya|lifalif|züber|nesfit|eti)\b/i;
+  const clean=source.map(item=>{
+    const text=item.text.replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü%&+.'’ -]/g,' ').replace(/[’']/g,' ').replace(/\s+/g,' ').trim();
+    const words=text.match(/[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/g)||[],digitRatio=(text.match(/\d/g)||[]).length/Math.max(text.length,1);
+    let score=Math.min(text.length,38)*.55+Math.min(words.length,5)*4+Math.min(item.confidence,100)*.18;
+    if(hints.test(text))score+=17;if(noise.test(text))score-=45;if(digitRatio>.22)score-=18;if(text.length>72)score-=18;
+    return {...item,text,words,score};
+  }).filter(x=>x.text.length>=3&&x.words.length>0&&!noise.test(x.text)&&!/^\d[\d\s.,%/-]*$/.test(x.text)).sort((a,b)=>b.score-a.score);
+  if(!clean.length)return '';
+  const best=clean[0],second=clean.find(x=>x!==best&&x.score>=best.score*.62&&Math.abs(x.top-best.top)<Math.max(260,best.top*.8+180));
+  return [best.text,second&&second.text].filter(Boolean).join(' ').replace(/\s+/g,' ').slice(0,72).trim();
+}
+function createEnhancedOCRCanvas(image, threshold=false) {
+  const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
+  if(!w||!h)throw new Error('Fotoğraf boyutu okunamadı.');
+  const scale=Math.min(2.2,2600/Math.max(w,h)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Fotoğraf işlenemedi.');
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const frame=ctx.getImageData(0,0,canvas.width,canvas.height),px=frame.data,hist=new Uint32Array(256),count=canvas.width*canvas.height;
+  for(let i=0;i<px.length;i+=4)hist[Math.round(.299*px[i]+.587*px[i+1]+.114*px[i+2])]++;
+  let low=0,high=255,seen=0;for(let i=0;i<256;i++){seen+=hist[i];if(seen>=count*.025){low=i;break;}}
+  seen=0;for(let i=255;i>=0;i--){seen+=hist[i];if(seen>=count*.025){high=i;break;}}
+  const stretch=high>low?255/(high-low):1;let thresholdValue=150;
+  if(threshold){let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sumB=0,wB=0,maxV=0;
+    for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=count-wB;if(!wF)break;sumB+=i*hist[i];const mB=sumB/wB,mF=(sum-sumB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>maxV){maxV=v;thresholdValue=i;}}}
+  for(let i=0;i<px.length;i+=4){let v=Math.max(0,Math.min(255,Math.round((.299*px[i]+.587*px[i+1]+.114*px[i+2]-low)*stretch)));if(threshold)v=v>thresholdValue?255:0;px[i]=px[i+1]=px[i+2]=v;}
+  ctx.putImageData(frame,0,0);return canvas;
+}
+async function getOCRWorker() {
+  if(state.ocrWorker)return state.ocrWorker;
+  if(!state.ocrWorkerPromise)state.ocrWorkerPromise=(async()=>{try{return await window.Tesseract.createWorker('tur+eng');}catch(_){return await window.Tesseract.createWorker('eng');}})();
+  try{state.ocrWorker=await state.ocrWorkerPromise;return state.ocrWorker;}catch(e){state.ocrWorkerPromise=null;throw e;}
 }
 function prepareImageFile(file) {
   if (!file) return;
@@ -760,76 +791,46 @@ function prepareImageFile(file) {
   $('#scanStatus').textContent = 'Fotoğraf hazır. Barkodu ve ürün adını okumak için “Taramayı başlat” düğmesine bas.';
 }
 async function handleImageFile() {
-  const file = state.pendingImage;
-  if (!file || state.scanBusy) return;
-  const scanToken = ++state.scanToken;
-  const scanURL = URL.createObjectURL(file);
-  state.scanBusy = true;
-  $('#scanImageButton').disabled = true;
-  $('#scanButtonLabel').textContent = 'Taranıyor…';
-  $('#scanStatus').textContent = 'Önce barkod, sonra ambalaj yazısı taranıyor…';
-  const finishScan = () => {
-    URL.revokeObjectURL(scanURL);
-    if (scanToken !== state.scanToken) return;
-    state.scanBusy = false;
-    $('#scanImageButton').disabled = !state.pendingImage;
-    $('#scanButtonLabel').textContent = 'Yeniden tara';
+  const file=state.pendingImage;if(!file||state.scanBusy)return;
+  const scanToken=++state.scanToken,scanURL=URL.createObjectURL(file);state.scanBusy=true;
+  $('#scanImageButton').disabled=true;$('#scanButtonLabel').textContent='Taranıyor…';
+  $('#scanStatus').textContent='Önce barkod, sonra netleştirilmiş ambalaj yazısı taranıyor…';
+  const current=()=>scanToken===state.scanToken;
+  const finish=()=>{URL.revokeObjectURL(scanURL);if(!current())return;state.scanBusy=false;$('#scanImageButton').disabled=!state.pendingImage;$('#scanButtonLabel').textContent='Yeniden tara';};
+  const image=new Image();
+  image.onload=async()=>{
+    try{
+      if(window.ZXingBrowser&&window.ZXingBrowser.BrowserMultiFormatReader){
+        try{const reader=new window.ZXingBrowser.BrowserMultiFormatReader(),result=await reader.decodeFromImageElement(image);if(!current())return;
+          const code=result.getText().trim();if(/^\d{8,14}$/.test(code)){$('#productQuery').value=code;$('#scanStatus').textContent='Barkod okundu: '+code+' · ürün aranıyor…';await searchProducts(code);if(!current())return;if(!$('#productDetail').hidden||$('#resultsList').children.length)return;$('#scanStatus').textContent='Barkod okundu ancak ürün kaydı bulunmadı; ürün adı okunuyor…';}
+        }catch(_){/* Barkod yoksa OCR ile devam et. */}
+      }
+      if(!current())return;
+      if(!window.Tesseract||!window.Tesseract.createWorker){$('#scanStatus').textContent='Metin okuyucu yüklenemedi. İnternetini kontrol et veya ürün adını elle ara.';return;}
+      $('#scanStatus').textContent='Türkçe ürün adı geliştiriliyor ve aranıyor… İlk tarama biraz sürebilir.';
+      const worker=await getOCRWorker();if(!current())return;
+      await worker.setParameters({tessedit_pageseg_mode:'11'});
+      let result=await worker.recognize(createEnhancedOCRCanvas(image,false));if(!current())return;
+      let query=ocrProductQuery(result&&result.data),confidence=Number(result&&result.data&&result.data.confidence)||0;
+      if(query.length<5||confidence<43){
+        $('#scanStatus').textContent='Yazı net değil; kontrastı artırıp ikinci kez deniyorum…';
+        await worker.setParameters({tessedit_pageseg_mode:'6'});
+        const retry=await worker.recognize(createEnhancedOCRCanvas(image,true));if(!current())return;
+        const rq=ocrProductQuery(retry&&retry.data),rc=Number(retry&&retry.data&&retry.data.confidence)||0;
+        if(rq.length>query.length||(rq.length===query.length&&rc>confidence))query=rq;
+      }
+      if(query.length<3){$('#scanStatus').textContent='Ürün adı seçilemedi. Ambalajı kadraja yaklaştır, ışığı artır ve fotoğrafı düz tut; barkod veya ürün adını elle de girebilirsin.';return;}
+      $('#productQuery').value=query;$('#scanStatus').textContent='Okunan ürün adı tahmini: “'+query+'” · aranıyor. Sonuçları kontrol et.';
+      await searchProducts(query);if(!current())return;
+      if(!$('#resultsList').children.length&&$('#resultsMessage').textContent.includes('eşleşen ürün bulunamadı'))$('#scanStatus').textContent='“'+query+'” okundu ama eşleşme bulunamadı. Ürün adını kısaltıp tekrar ara veya elle yaz.';
+      else if($('#resultsList').children.length)$('#scanStatus').textContent='“'+query+'” ile eşleşmeler bulundu. Ambalajla aynı ürünü seç.';
+    }catch(_){if(current())$('#scanStatus').textContent='Fotoğraf okunamadı. Daha net, yakın ve düz bir fotoğraf dene veya ürün adını elle yaz.';}
+    finally{finish();}
   };
-  const image = new Image();
-  image.onload = async () => {
-    try {
-      if (window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader) {
-        try {
-          const reader = new window.ZXingBrowser.BrowserMultiFormatReader();
-          const result = await reader.decodeFromImageElement(image);
-          if (scanToken !== state.scanToken) return;
-          const code = result.getText().trim();
-          if (/^\d{8,14}$/.test(code)) {
-            $('#productQuery').value = code;
-            $('#scanStatus').textContent = 'Barkod okundu: ' + code + ' · ürün aranıyor…';
-            await searchProducts(code);
-            if (scanToken !== state.scanToken) return;
-            if (!$('#productDetail').hidden || $('#resultsList').children.length) return;
-            $('#scanStatus').textContent = 'Barkod okundu ancak veri tabanında ürün eşleşmedi; şimdi ambalaj yazısı da taranıyor…';
-          }
-        } catch (_) { /* No readable barcode; try package text next. */ }
-      }
-      if (scanToken !== state.scanToken) return;
-      if (!window.Tesseract || !window.Tesseract.createWorker) {
-        $('#scanStatus').textContent = 'Barkod taraması yapıldı ama metin okuyucu yüklenemedi; OCR denenemedi. İnternet bağlantını kontrol et ya da ürün adını elle ara.';
-        return;
-      }
-      $('#scanStatus').textContent = 'Barkod bulunamadı; Türkçe ambalaj yazısı okunuyor. İlk kullanımda biraz sürebilir…';
-      const worker = await window.Tesseract.createWorker('tur+eng');
-      let recognizedText = '';
-      try {
-        const result = await worker.recognize(image);
-        if (scanToken !== state.scanToken) return;
-        recognizedText = result && result.data ? result.data.text : '';
-      } finally { await worker.terminate(); }
-      const query = ocrProductQuery(recognizedText);
-      if (query.length < 3) {
-        $('#scanStatus').textContent = 'Barkod taraması ve ambalaj yazısı OCR denendi; okunabilir ürün adı çıkarılamadı. Daha net ve yakın bir fotoğraf çek ya da ürün adını elle yaz.';
-        return;
-      }
-      $('#productQuery').value = query;
-      $('#scanStatus').textContent = 'Barkod bulunamadı; ambalaj yazısı OCR ile “' + query + '” tahmini verdi. OCR yanlış okuyabilir, çıkan ürünü doğrula.';
-      await searchProducts(query);
-      if (scanToken === state.scanToken && !$('#resultsList').children.length && $('#resultsMessage').textContent.includes('eşleşen ürün bulunamadı')) {
-        $('#scanStatus').textContent = 'Barkod taraması ve OCR denendi. Okunan “' + query + '” ifadesi veri tabanında eşleşmedi. Daha net fotoğrafla tekrar dene ya da ürün adını elle ara.';
-      }
-    } catch (_) {
-      if (scanToken === state.scanToken) $('#scanStatus').textContent = 'Fotoğraf okunamadı. Daha net bir barkod/ambalaj fotoğrafı dene veya ürün adını elle yaz.';
-    } finally {
-      finishScan();
-    }
-  };
-  image.onerror = () => {
-    if (scanToken === state.scanToken) $('#scanStatus').textContent = 'Fotoğraf açılamadı. Başka bir JPG veya PNG dosyası dene.';
-    finishScan();
-  };
-  image.src = scanURL;
-}async function submitAuth(event) {
+  image.onerror=()=>{if(current())$('#scanStatus').textContent='Fotoğraf açılamadı. Başka bir JPG, PNG veya WebP fotoğrafı dene.';finish();};
+  image.src=scanURL;
+}
+async function submitAuth(event) {
   event.preventDefault();
   const email = $('#authEmail').value.trim();
   const password = $('#authPassword').value;
