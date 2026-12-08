@@ -235,3 +235,141 @@ html{background:#f8f7ef;scroll-behavior:smooth}body{background:radial-gradient(e
 .gk-suggestion-card>b{font:800 17px/1.2 var(--serif)}
 .gk-suggestion-card>small{margin-top:auto;color:#527159;font-size:10px;font-weight:800}
 @media(max-width:620px){.gk-alternatives{padding:17px}.gk-suggestion-grid{grid-template-columns:1fr}.gk-suggestion-card{min-height:94px}}
+
+
+/* GIDAOKUR mobile layout repair */
+html{min-width:320px;overflow-x:clip}
+body{min-width:320px;overflow-x:clip}
+img,video,canvas,svg{max-width:100%}
+button,input,select,textarea{font:inherit}
+@media(max-width:900px){
+  .site-header{padding-inline:18px}
+  .brand-caption{display:none}
+  .main-nav{gap:clamp(10px,2vw,18px)}
+  .main-nav a{font-size:11px}
+  .header-actions{gap:6px}
+  .header-actions .button{padding-inline:11px;font-size:10px}
+  .checker-section,.account-section,.guide-section{padding-inline:clamp(18px,4vw,38px)}
+}
+@media(max-width:760px){
+  .site-header{position:sticky;top:0;z-index:1000;isolation:isolate;height:64px;padding:6px 12px;gap:8px}
+  .brand{flex:0 1 auto;min-width:0}
+  .brand img{width:50px;height:50px;object-fit:contain}
+  .brand-caption{display:none}
+  .header-actions{flex:0 0 auto;gap:6px;margin-left:auto}
+  .header-actions .button{min-height:40px;padding:0 10px;font-size:10px;white-space:nowrap}
+  .header-actions .button-quiet{display:none}
+  .header-actions .button-dark{max-width:142px}
+  .menu-button{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px}
+  .main-nav,.main-nav.open{position:absolute;top:calc(100% - 1px);left:10px;right:10px;z-index:1001;display:none;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 14px;border:1px solid rgba(19,54,56,.12);border-radius:0 0 18px 18px;background:#fffefa;box-shadow:0 16px 34px rgba(16,43,33,.2)}
+  .main-nav.open{display:flex}
+  .main-nav a{width:100%;padding:12px 3px;font-size:13px;white-space:normal}
+  .hero{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:42px 18px 56px;border-radius:0 0 25px 25px}
+  .hero-copy{width:100%;max-width:none}
+  .hero h1{font-size:clamp(44px,12vw,72px);line-height:.98;overflow-wrap:anywhere}
+  .hero-lede{max-width:58ch;font-size:14px}
+  .hero-actions{flex-wrap:wrap;gap:9px}
+  .hero-art{width:min(100%,390px);max-width:100%;height:auto;min-height:280px;margin:8px auto 0;transform:none}
+  .package-card{max-width:calc(100% - 30px)}
+  .hero-bottomline{right:16px;left:16px;bottom:14px;max-width:calc(100% - 32px)}
+  .home-deck{grid-template-columns:minmax(0,1fr);gap:14px;margin:0 14px 30px}
+  .home-tile{min-width:0}
+  .personal-score-section{width:calc(100% - 24px);margin:24px auto 38px;padding:16px;border-radius:22px}
+  .personal-score-widget{min-width:0;padding:15px;border-radius:18px}
+  .score-top{align-items:center;gap:12px}
+  .score-orb{flex:0 0 82px;width:82px;height:82px}
+  .score-orb strong{font-size:29px}
+  .score-meta{min-width:0}
+  .score-meta>b{font-size:clamp(16px,4.8vw,20px);overflow-wrap:anywhere}
+  .score-badges{flex-wrap:wrap}
+  .score-products{grid-template-columns:minmax(0,1fr)}
+  .checker-section,.account-section,.guide-section{padding:42px 14px 54px}
+  .section-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:22px}
+  .section-heading h2{font-size:clamp(32px,9vw,48px);overflow-wrap:anywhere}
+  .heading-note{max-width:unset}
+  .search-board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px;border-radius:19px}
+  .search-form,.upload-area{min-width:0;width:100%}
+  .search-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .search-controls input{width:100%;min-width:0;font-size:14px}
+  .search-button{min-width:70px}
+  .board-divider{display:flex;align-items:center;justify-content:center;width:100%;min-height:20px;margin:0}
+  .upload-drop{min-height:100px;padding:14px;gap:10px;overflow-wrap:anywhere}
+  .upload-drop small{overflow-wrap:anywhere}
+  .image-preview-wrap img{max-width:100%;height:auto}
+  .privacy-line{align-items:flex-start;gap:9px}
+  .privacy-line p{min-width:0;overflow-wrap:anywhere}
+  .results-list{grid-template-columns:minmax(0,1fr);gap:14px}
+  .product-detail,.result-card,.manual-entry{min-width:0;border-radius:18px}
+  .product-body{min-width:0;padding:14px}
+  .product-overview{grid-template-columns:72px minmax(0,1fr);gap:11px;align-items:start}
+  .product-picture{width:72px;height:72px;max-width:100%;object-fit:contain}
+  .product-title{min-width:0}
+  .product-title h3{font-size:clamp(20px,6vw,28px);overflow-wrap:anywhere}
+  .nutrition-traffic{min-width:0;padding:14px;border-radius:18px}
+  .traffic-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .traffic-heading>div{min-width:0}
+  .traffic-summary{max-width:100%;white-space:normal;text-align:center}
+  .traffic-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .traffic-item{min-width:0;min-height:100px;padding:12px;border-radius:15px}
+  .traffic-item>b{font-size:clamp(21px,6vw,25px)}
+  .traffic-name,.traffic-status,.traffic-item>small{overflow-wrap:anywhere}
+  .traffic-legend{display:flex;flex-wrap:wrap;gap:8px 12px}
+  .traffic-note{overflow-wrap:anywhere}
+  .nutrient-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .nutrient-cell{min-width:0;overflow-wrap:anywhere}
+  .ingredient-section,.ingredient-heading{min-width:0}
+  .ingredient-heading{align-items:flex-start;flex-wrap:wrap;gap:8px}
+  .product-title,.product-brand,.product-title p{overflow-wrap:anywhere}
+  .gk-compare-actions{display:flex;flex-wrap:wrap;gap:8px;padding:14px}
+  .gk-compare-actions>*{max-width:100%}
+  .gk-compare-card{max-width:100%;padding:16px}
+  .gk-compare-head{align-items:flex-start;flex-wrap:wrap;gap:12px}
+  .gk-compare-grid{max-width:100%;overflow-x:auto;grid-template-columns:minmax(94px,.65fr) repeat(2,minmax(132px,1fr));overscroll-behavior-x:contain}
+  .gk-compare-product,.gk-compare-labels{min-width:0}
+  .gk-suggestion-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .gk-suggestion-card{min-width:0;padding:13px;overflow-wrap:anywhere}
+  .account-section{grid-template-columns:minmax(0,1fr);gap:20px}
+  .account-copy,.account-card,.account-card *{min-width:0}
+  .account-card{padding:18px}
+  .allergen-form,.manual-form{min-width:0}
+  .manual-field-grid,.manual-nutrition-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .manual-form-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .guide-grid{grid-template-columns:minmax(0,1fr)}
+  .site-footer{padding:28px 16px}
+  .site-footer>div{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  .auth-dialog[open]{width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 16px);grid-template-columns:minmax(0,1fr);overflow:auto;border-radius:20px}
+  .auth-decor{min-height:120px}
+  .auth-content{min-width:0;padding:22px}
+  .auth-field input{min-width:0;width:100%}
+}
+@media(max-width:420px){
+  .site-header{padding-inline:9px;gap:5px}
+  .brand img{width:46px;height:46px}
+  .header-actions{gap:5px}
+  .header-actions .button-dark{max-width:124px;padding-inline:8px;font-size:9px}
+  .menu-button{flex-basis:38px;width:38px;height:38px}
+  .hero{padding-inline:15px}
+  .hero h1{font-size:clamp(42px,12vw,58px)}
+  .hero-proof{flex-wrap:wrap;gap:8px}
+  .personal-score-section{width:calc(100% - 18px);padding:12px}
+  .personal-score-widget{padding:12px}
+  .score-orb{flex-basis:72px;width:72px;height:72px}
+  .score-orb strong{font-size:25px}
+  .checker-section,.account-section,.guide-section{padding-inline:11px}
+  .search-board{padding:12px}
+  .search-controls{grid-template-columns:minmax(0,1fr)}
+  .search-button{width:100%}
+  .traffic-item{padding:10px}
+  .traffic-item-head{align-items:flex-start;flex-direction:column;gap:5px}
+  .traffic-status{max-width:100%;font-size:8px}
+  .product-overview{grid-template-columns:60px minmax(0,1fr);gap:9px}
+  .product-picture{width:60px;height:60px}
+  .gk-suggestion-grid{grid-template-columns:minmax(0,1fr)}
+  .manual-field-grid,.manual-nutrition-grid{grid-template-columns:minmax(0,1fr)}
+  .auth-dialog[open]{width:calc(100vw - 14px)}
+  .auth-decor{display:none}
+  .auth-content{padding:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-art,.package-card,.traffic-item,.gk-suggestion-card{animation:none!important;transition:none!important}
+}
