@@ -547,12 +547,15 @@ function renderPersonalScore() {
   const average=choices.length?Math.round(choices.reduce((sum,item)=>sum+Number(item.score),0)/choices.length):null;
   document.querySelectorAll('.personal-score-widget').forEach(widget=>{
     const value=widget.querySelector('[data-personal-average]'),count=widget.querySelector('[data-personal-count]');
+    const level=widget.querySelector('[data-personal-level]');
     const progress=widget.querySelector('[data-personal-progress]'),list=widget.querySelector('[data-personal-list]');
     const badges=widget.querySelector('[data-personal-badges]'),note=widget.querySelector('[data-personal-note]');
     if(value)value.textContent=average===null?'—':String(average);
+    widget.style.setProperty('--score-pct',String(average||0));
+    if(level)level.textContent=average===null?'İlk seçimini yap':average<50?'Başlangıç ligi':average<70?'Etiket kaşifi':average<85?'Denge ustası':'Gıdaokur şampiyonu';
     if(count)count.textContent=choices.length+' '+(choices.length===1?'ürün seçildi':'ürün seçildi');
     if(progress){progress.style.width=(average===null?0:average)+'%';if(progress.parentElement)progress.parentElement.setAttribute('aria-valuenow',String(average||0));}
-    if(note)note.textContent=choices.length?'Ortalaman, seçtiğin ürünlerin etiket puanlarından hesaplanır.':'Bir ürünü incele ve “Seçimlerime ekle” düğmesine bas; ilk puanın burada görünsün.';
+    if(note)note.textContent=choices.length?'Ortalaman, seçtiğin ürünlerin etiket puanlarından hesaplanır.':'Bir ürün seç, puanını koleksiyonuna ekle ve rozetlerini aç.';
     if(list)list.innerHTML=choices.slice(-4).reverse().map(item=>'<li><span>'+escapeHTML(item.name)+'</span><b>'+escapeHTML(String(item.score))+'</b></li>').join('')||'<li class="score-empty">Henüz ürün seçmedin.</li>';
     if(badges)badges.innerHTML=[[1,'İlk seçim'],[3,'3 ürün'],[5,'5 ürün'],[10,'10 ürün']].map(([n,label])=>'<span class="score-badge'+(choices.length>=n?' is-earned':'')+'">'+(choices.length>=n?'★':'☆')+' '+label+'</span>').join('');
   });
