@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261208">
+  <link rel="stylesheet" href="./style.css?v=20261208-r3">
 </head>
 <body data-page="product">
   <a class="skip-link" href="#main">Ana içeriğe geç</a>
@@ -151,6 +151,7 @@
       <div class="account-card" id="profileCard">
         <div class="account-card-top"><div><span class="card-overline">KİŞİSEL ALERJEN LİSTEN</span><h3 id="profileTitle">Henüz giriş yapılmadı</h3></div><span class="account-emblem" aria-hidden="true">✳</span></div>
         <p id="profileHint" class="profile-hint">Alerjenlerini hesabına kaydetmek için giriş yap.</p>
+        <section class="personal-score-widget account-score-widget" aria-label="Kişisel ürün puanın"><div class="score-top"><div><span>SEÇİM ORTALAMAN</span><b><strong data-personal-average>—</strong><small>/100</small></b></div><span class="score-count" data-personal-count>0 ürün seçildi</span></div><div class="score-bar" role="progressbar" aria-label="Kişisel seçim ortalaması" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-personal-progress></span></div><p class="score-note" data-personal-note></p><div class="score-badges" data-personal-badges></div><ul class="score-products" data-personal-list><li class="score-empty">Henüz ürün seçmedin.</li></ul></section>
         <div class="allergen-legend" aria-label="Alerjen renklerinin açıklaması"><span><i class="legend-dot legend-red"></i> Koyu kırmızı: olası alerjen eşleşmesi</span><span><i class="legend-dot legend-amber"></i> Veri eksik / profil ayarsız</span><span><i class="legend-dot legend-green"></i> Metinde eşleşme yok*</span></div>
         <form id="allergenForm" class="allergen-form" hidden>
           <fieldset><legend>Aşağıdakilerden sende olanları seç</legend><div class="allergen-options">
@@ -182,7 +183,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://unpkg.com/@zxing/browser@latest" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="app.js?v=20261208" defer></script>
+  <script src="app.js?v=20261208-r3" defer></script>
 </body>
 </html>
 
