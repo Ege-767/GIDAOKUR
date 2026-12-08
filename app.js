@@ -585,7 +585,7 @@ function renderProduct(product, barcode, shouldScroll = true) {
       '<div class="profile-alert' + alertClass + '"><b>' + escapeHTML(allergen.title) + '</b><p>' + escapeHTML(allergen.text) + '</p><small>' + escapeHTML(allergen.foot) + '</small></div>' +
       nutritionTrafficHTML(product) +
       comparisonActionsHTML(product) +
-      '<div class="nutrient-grid"> + rawNutrients.map(item => '<div class="nutrient-cell"><span>' + escapeHTML(item[0]) + ' / ' + measureUnit + '</span><b>' + escapeHTML(item[1]) + '</b></div>').join('') + '</div>' +
+      '<div class="nutrient-grid">' + rawNutrients.map(item => '<div class="nutrient-cell"><span>' + escapeHTML(item[0]) + ' / ' + measureUnit + '</span><b>' + escapeHTML(item[1]) + '</b></div>').join('') + '</div>' +
       '<section class="ingredient-section" aria-labelledby="ingredientTitle"><div class="ingredient-heading"><div><h4 id="ingredientTitle">İÇİNDEKİLER</h4><p>Ambalajdaki kaynak sırasına göre düzenlendi.</p></div><span>' + splitIngredients(ingredients).length + ' satır</span></div>' + ingredientsHTML(ingredients) + '</section>' +
       '<div class="detail-footer"><span>' + (isManual ? 'Kaynak: senin ambalajdan girdiğin bilgiler · bağımsız doğrulama yapılmadı.' : 'Veri kaynağı: Open Food Facts · Topluluk tarafından eklenir, eksik/hatalı olabilir.') + '</span>' + (barcode ? '<a class="off-link" href="https://world.openfoodfacts.org/product/' + encodeURIComponent(barcode) + '" target="_blank" rel="noreferrer">Kaynak kaydı ↗</a>' : '') + '</div>' +
     '</div>';
