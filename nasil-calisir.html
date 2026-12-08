@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=20261208">
 </head>
 <body data-page="how">
   <a class="skip-link" href="#main">Ana içeriğe geç</a>
@@ -176,13 +176,13 @@
     <div class="auth-decor"><img src="./gidaokur-logo.png" alt="GIDAOKUR logosu"><span>Etiketi çöz.<br><em>Seçimini bil.</em></span><small>BİLGİYLE DAHA GÜÇLÜ SEÇİMLER</small></div>
     <div class="auth-content"><p class="eyebrow"><span class="eyebrow-dot"></span> GIDAOKUR HESABI</p><h2 id="authTitle">Tekrar merhaba.</h2><div class="auth-tabs" role="tablist" aria-label="Hesap işlemi"><button id="loginTab" class="auth-tab active" role="tab" aria-selected="true" type="button">Giriş yap</button><button id="registerTab" class="auth-tab" role="tab" aria-selected="false" type="button">Hesap oluştur</button></div>
       <form id="authForm" novalidate><label class="auth-field">E-posta adresi<input id="authEmail" type="email" autocomplete="email" required maxlength="254" placeholder="ornek@mail.com"></label><label class="auth-field">Şifre<input id="authPassword" type="password" autocomplete="current-password" required minlength="10" placeholder="En az 10 karakter"></label><label id="confirmField" class="auth-field" hidden>Şifreyi tekrar yaz<input id="authConfirm" type="password" autocomplete="new-password" minlength="10" placeholder="Şifreni tekrar gir"></label><p id="authMessage" class="auth-message" role="alert" hidden></p><button id="authSubmit" class="button button-dark auth-submit" type="submit">Giriş yap <span aria-hidden="true">↗</span></button></form>
-      <p class="auth-privacy">Bu bağımsız sürümde hesap, alerjen tercihleri ve yıldızlar yalnızca bu tarayıcıda saklanır. E-posta doğrulaması yoktur ve başka cihazla eşitlenmez. Gerçek, çevrim içi hesaplar için güvenli bir sunucu gerekir.</p>
+      <p class="auth-privacy">Bu demo sürümünde hesap bilgileri yalnızca aynı tarayıcıda ve aynı site adresinde saklanır. E-posta doğrulaması ve cihazlar arası eşitleme yoktur. Gerçek, çevrim içi hesaplar için güvenli bir sunucu gerekir.</p>
     </div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://unpkg.com/@zxing/browser@latest" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=20261208" defer></script>
 </body>
 </html>
 
