@@ -655,7 +655,7 @@ function renderProduct(product, barcode, shouldScroll = true) {
   if(compareButton)compareButton.addEventListener('click',()=>{const key=String(product.code||barcode||product.product_name||'');if(state.compareProducts.some(p=>String(p.code||p.product_name||'')===key)){showToast('Bu ürün zaten karşılaştırmada.');return;}if(state.compareProducts.length>=2)state.compareProducts.shift();state.compareProducts.push(product);renderProduct(product,barcode,false);showToast(state.compareProducts.length===2?'Karşılaştırma hazır.':'Bir ürün daha seç.');});
   const choiceButton=$('#recordPersonalChoice',panel);
   if(choiceButton)choiceButton.addEventListener('click',()=>addPersonalChoice(product));
-  $('.gk-chips [data-alt-search]',panel).forEach(button=>button.addEventListener('click',()=>{$('#productQuery').value=button.dataset.altSearch;searchProducts(button.dataset.altSearch);document.querySelector('#searchForm').scrollIntoView({behavior:'smooth',block:'center'});}));
+  $('[data-alt-search]',panel).forEach(button=>button.addEventListener('click',()=>{$('#productQuery').value=button.dataset.altSearch;searchProducts(button.dataset.altSearch);document.querySelector('#searchForm').scrollIntoView({behavior:'smooth',block:'center'});}));
   if(!isManual)recommendBetterAlternative(product,barcode);
   if (shouldScroll) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
