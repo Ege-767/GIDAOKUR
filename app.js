@@ -583,10 +583,11 @@ function comparisonHTML(products) {
   return '<section class="gk-compare-card"><div class="gk-compare-head"><div><span>GIDAOKUR / AKILLI KARŞILAŞTIRMA</span><h4>Seçtiklerin yan yana</h4><small>Değerler ürün başına 100 g veya 100 ml</small></div><b class="gk-average">ORTALAMA<br><strong>' + (entries.every(x=>x.score!==null) ? Math.round(entries.reduce((s,x)=>s+x.score,0)/entries.length) + '/100' : '—') + '</strong></b></div><div class="gk-compare-grid"><div class="gk-compare-labels"><b>GIDAOKUR puanı*</b><b>Şeker</b><b>Tuz</b><b>Yağ</b><b>Kalori</b></div>' + entries.map(e=>'<div class="gk-compare-product"><b>'+escapeHTML(e.title)+'</b><small>'+e.unit+'</small><strong class="gk-score">'+(e.score===null?'Veri eksik':e.score+'/100')+'</strong>'+e.vals.map(v=>'<span>'+(v===null?'Veri yok':new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1}).format(v))+'</span>').join('')+'</div>').join('')+'</div><p class="gk-compare-note">* 0–100 arası GIDAOKUR deneme puanıdır; Nutri-Score değildir. Şeker, tuz, yağ ve doymuş yağın eşik durumlarının ortalamasını gösterir. Kalori puana dahil değildir.</p></section>';
 }
 function alternativeIdeas(product) {
-  const text = ((product.categories_tags||[]).join(' ')+' '+productTitle(product)).toLocaleLowerCase('tr-TR');
-  if (/chip|crisps|cips|snack|nohut/.test(text)) return ['Altınbaşak Tahıl Cipsi','Züber Nohut Cipsi'];
-  if (/beverage|drink|ice.?tea|lemonade|içecek|limonata/.test(text)) return ['Züber Ice Tea','Şekersiz Uludağ Limonata'];
-  if (/chocolate|çikolata|bar|cocoa/.test(text)) return ['Lifalif Bar','Züber Bar','Protein Ocean Bar','Nesfit Bar'];
+  const rawTags=Array.isArray(product.categories_tags)?product.categories_tags.join(' '):String(product.categories_tags||'');
+  const text=normalizedText(rawTags+' '+productTitle(product));
+  if (/beverage|drink|ice.?tea|lemonade|ice tea|içecek|limonata|soda|juice/.test(text)) return ['Züber Ice Tea','Şekersiz Uludağ Limonata'];
+  if (/chip|crisps|cips|salty snack|nohut|cracker|kraker/.test(text)) return ['Altınbaşak Tahıl Cipsi','Züber Nohut Cipsi'];
+  if (/chocolate|cikolata|bar|cocoa|yulaf|oat|granola|cereal|snack/.test(text)) return ['Lifalif Bar','Züber Bar','Protein Ocean Bar','Nesfit Bar'];
   return [];
 }
 async function recommendBetterAlternative(product, barcode) {
@@ -615,7 +616,7 @@ function comparisonActionsHTML(product) {
   const barcode=String(product.code||'');
   const chosen=state.compareProducts.some(p=>String(p.code||'')===barcode&&barcode);
   const ideas=alternativeIdeas(product),score=compareScore(product);
-  return '<div class="gk-compare-actions"><button type="button" class="button button-dark" id="addCompareButton">'+(chosen?'Karşılaştırmada':'Karşılaştırmaya ekle')+' <span aria-hidden="true">＋</span></button><button type="button" class="button button-lime" id="recordPersonalChoice" '+(score===null?'disabled':'')+'>GIDAOKUR puanı · '+(score===null?'veri yok':score+'/100')+' · seç</button><span>Ürünü seçtikçe kişisel ortalaman güncellenir.</span></div><div id="gkBetterAlternative" class="gk-better-alternative" aria-live="polite"></div>'+(ideas.length?'<section class="gk-alternatives"><div><span>BENZER ÜRÜN FİKİRLERİ</span><h4>Başka neler var?</h4><p>Öneri aramaları. Ürün değerlerini kayıttan kontrol et.</p></div><div class="gk-chips">'+ideas.map(n=>'<button type="button" data-alt-search="'+escapeHTML(n)+'">'+escapeHTML(n)+' ↗</button>').join('')+'</div></section>':'')+comparisonHTML(state.compareProducts);
+  return '<div class="gk-compare-actions"><button type="button" class="button button-dark" id="addCompareButton">'+(chosen?'Karşılaştırmada':'Karşılaştırmaya ekle')+' <span aria-hidden="true">＋</span></button><button type="button" class="button button-lime" id="recordPersonalChoice" '+(score===null?'disabled':'')+'>GIDAOKUR puanı · '+(score===null?'veri yok':score+'/100')+' · seç</button><span>Ürünü seçtikçe kişisel ortalaman güncellenir.</span></div><div id="gkBetterAlternative" class="gk-better-alternative" aria-live="polite"></div><section class="gk-alternatives"><div><span>GIDAOKUR ÖNERİLERİ</span><h4>Benzer ürünleri keşfet</h4><p>Bir ürünü seçip kaydını incele; besin değerlerini yan yana karşılaştır.</p></div>'+(ideas.length?'<div class="gk-suggestion-grid">'+ideas.map((n,index)=>'<button type="button" class="gk-suggestion-card" data-alt-search="'+escapeHTML(n)+'"><span>ALTERNATİF 0'+(index+1)+'</span><b>'+escapeHTML(n)+'</b><small>Ürünü ara ve incele ↗</small></button>').join('')+'</div>':'<p class="alternative-status">Bu kategori için hazır ürün listesi yok; ürün adını aratarak karşılaştırma yapabilirsin.</p>')+'</section>'+comparisonHTML(state.compareProducts);
 }
 function renderProduct(product, barcode, shouldScroll = true) {
   state.currentProduct = product;
