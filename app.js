@@ -729,8 +729,8 @@ async function searchProducts(query) {
 }function ocrProductQuery(input) {
   const data=input&&typeof input==='object'?input:null;
   const source=data&&Array.isArray(data.lines)&&data.lines.length?data.lines.map(line=>({text:String(line.text||''),confidence:Number(line.confidence)||0,top:Number(line.bbox&&line.bbox.y0)||0})):String(data&&data.text||input||'').split(/\r?\n/).map((text,index)=>({text,confidence:0,top:index}));
-  const noise=/\b(içindekiler|ingredients|besin değerleri|nutrition|nutrition facts|enerji|energy|şeker|sugars|yağ|fat|protein|karbonhidrat|carbohydrate|tuz|salt|net miktar|net weight|son tüketim|best before|tavsiye edilen|saklama koşulları|kcal|kj|mg|günlük değer|per 100|100 g|100 ml|alerjen|allergen|üretici|manufacturer|www\.)\b/i;
-  const hints=/\b(bar|yulaf|granola|çikolata|cips|kraker|bisküvi|yoğurt|süt|kefir|meyve|fındık|kuruyemiş|protein|wafer|bitter|kakaolu|çilek|muz|vanilya|lifalif|züber|nesfit|eti)\b/i;
+  const noise=/(?:^|[^A-Za-zÇĞİÖŞÜçğıöşü])(?:içindekiler|ingredients|besin değerleri|nutrition|nutrition facts|enerji|energy|şeker|sugars|yağ|fat|protein|karbonhidrat|carbohydrate|tuz|salt|net miktar|net weight|son tüketim|best before|tavsiye edilen|saklama koşulları|kcal|kj|mg|günlük değer|per 100|100 g|100 ml|alerjen|allergen|üretici|manufacturer|www\.)(?=$|[^A-Za-zÇĞİÖŞÜçğıöşü])/i;
+  const hints=/(?:^|[^A-Za-zÇĞİÖŞÜçğıöşü])(?:bar|yulaf|granola|çikolata|cips|kraker|bisküvi|yoğurt|süt|kefir|meyve|fındık|kuruyemiş|protein|wafer|bitter|kakaolu|çilek|muz|vanilya|lifalif|züber|nesfit|eti)(?=$|[^A-Za-zÇĞİÖŞÜçğıöşü])/i;
   const clean=source.map(item=>{
     const text=item.text.replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü%&+.'’ -]/g,' ').replace(/[’']/g,' ').replace(/\s+/g,' ').trim();
     const words=text.match(/[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/g)||[],digitRatio=(text.match(/\d/g)||[]).length/Math.max(text.length,1);
