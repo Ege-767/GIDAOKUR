@@ -2,7 +2,7 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = { user: null, authMode: 'login', searchBusy: false, toastTimer: null, currentProduct: null, currentBarcode: '', previewURL: '', pendingImage: null, scanToken: 0, scanBusy: false, searchAttempts: Object.create(null), searchCandidates: Object.create(null), searchCache: Object.create(null) };
+const state = { user: null, authMode: 'login', searchBusy: false, toastTimer: null, currentProduct: null, currentBarcode: '', previewURL: '', pendingImage: null, scanToken: 0, scanBusy: false, searchAttempts: Object.create(null), searchCandidates: Object.create(null), searchCache: Object.create(null), compareProducts: [] };
 const USERS_KEY = 'gidaokur.accounts.v1';
 const SESSION_KEY = 'gidaokur.session.v1';
 const OFF_ROOT = 'https://world.openfoodfacts.org';
@@ -520,7 +520,44 @@ function showRepeatSearchPrompt(query, attempts, candidate) {
     panel.append(kicker, heading, description);
     addAlternativeSearchForm(panel);
   }
-}function renderProduct(product, barcode, shouldScroll = true) {
+}function compareScore(product) {
+  const liquid = isDrinkProduct(product);
+  const checks = [
+    { key: 'sugars', low: liquid ? 2.5 : 5, medium: liquid ? 11.25 : 22.5 },
+    { key: 'salt', low: .3, medium: liquid ? .75 : 1.5 },
+    { key: 'fat', low: liquid ? 1.5 : 3, medium: liquid ? 8.75 : 17.5 },
+    { key: 'saturated-fat', low: liquid ? .75 : 1.5, medium: liquid ? 2.5 : 5 }
+  ];
+  const rated = checks.map(x => {
+    const v = trafficValue(product, x.key, liquid);
+    return v === null ? null : v <= x.low ? 100 : v <= x.medium ? 65 : 30;
+  }).filter(x => x !== null);
+  return rated.length ? Math.round(rated.reduce((a,b)=>a+b,0)/rated.length) : null;
+}
+function comparisonHTML(products) {
+  if (!products.length) return '';
+  const entries = products.map(p => {
+    const vals = ['sugars','salt','fat','energy-kcal'];
+    const labels = ['Şeker (g)','Tuz (g)','Yağ (g)','Enerji (kcal)'];
+    const unit = isDrinkProduct(p) ? '100 ml' : '100 g';
+    return { title: productTitle(p), unit, score: compareScore(p), vals: vals.map(k => trafficValue(p,k,isDrinkProduct(p))) };
+  });
+  return '<section class="gk-compare-card"><div class="gk-compare-head"><div><span>GIDAOKUR / AKILLI KARŞILAŞTIRMA</span><h4>Seçtiklerin yan yana</h4><small>Değerler ürün başına 100 g veya 100 ml</small></div><b class="gk-average">ORTALAMA<br><strong>' + (entries.every(x=>x.score!==null) ? Math.round(entries.reduce((s,x)=>s+x.score,0)/entries.length) + '/100' : '—') + '</strong></b></div><div class="gk-compare-grid"><div class="gk-compare-labels"><b>Etiket puanı*</b><b>Şeker</b><b>Tuz</b><b>Yağ</b><b>Kalori</b></div>' + entries.map(e=>'<div class="gk-compare-product"><b>'+escapeHTML(e.title)+'</b><small>'+e.unit+'</small><strong class="gk-score">'+(e.score===null?'Veri eksik':e.score+'/100')+'</strong>'+e.vals.map(v=>'<span>'+(v===null?'Veri yok':new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1}).format(v))+'</span>').join('')+'</div>').join('')+'</div><p class="gk-compare-note">* Deneme puanı; şeker, tuz, yağ ve doymuş yağın renk eşiklerinden hesaplanan öğretici bir göstergedir. Kalori puana dahil değildir. Sağlık tavsiyesi değildir.</p></section>';
+}
+function alternativeIdeas(product) {
+  const text = ((product.categories_tags||[]).join(' ')+' '+productTitle(product)).toLocaleLowerCase('tr-TR');
+  if (/chip|crisps|cips|snack|nohut/.test(text)) return ['Altınbaşak Tahıl Cipsi','Züber Nohut Cipsi'];
+  if (/beverage|drink|ice.?tea|lemonade|içecek|limonata/.test(text)) return ['Züber Ice Tea','Şekersiz Uludağ Limonata'];
+  if (/chocolate|çikolata|bar|cocoa/.test(text)) return ['Lifalif Bar','Züber Bar','Protein Ocean Bar','Nesfit Bar'];
+  return [];
+}
+function comparisonActionsHTML(product) {
+  const barcode=String(product.code||'');
+  const chosen=state.compareProducts.some(p=>String(p.code||'')===barcode && barcode);
+  const ideas=alternativeIdeas(product);
+  return '<div class="gk-compare-actions"><button type="button" class="button button-dark" id="addCompareButton">'+(chosen?'Karşılaştırmada':'Karşılaştırmaya ekle')+' <span aria-hidden="true">＋</span></button><span>İki ürünü seç, değerleri yan yana gör.</span></div>'+(ideas.length?'<section class="gk-alternatives"><div><span>BENZER ÜRÜN FİKİRLERİ</span><h4>Başka neler var?</h4><p>Bunlar öneri aramalarıdır; değerleri ürün kaydından kontrol et.</p></div><div class="gk-chips">'+ideas.map(n=>'<button type="button" data-alt-search="'+escapeHTML(n)+'">'+escapeHTML(n)+' ↗</button>').join('')+'</div></section>':'')+comparisonHTML(state.compareProducts);
+}
+function renderProduct(product, barcode, shouldScroll = true) {
   state.currentProduct = product;
   state.currentBarcode = barcode;
   const panel = $('#productDetail');
@@ -547,7 +584,8 @@ function showRepeatSearchPrompt(query, attempts, candidate) {
       '</div>' +
       '<div class="profile-alert' + alertClass + '"><b>' + escapeHTML(allergen.title) + '</b><p>' + escapeHTML(allergen.text) + '</p><small>' + escapeHTML(allergen.foot) + '</small></div>' +
       nutritionTrafficHTML(product) +
-      '<div class="nutrient-grid">' + rawNutrients.map(item => '<div class="nutrient-cell"><span>' + escapeHTML(item[0]) + ' / ' + measureUnit + '</span><b>' + escapeHTML(item[1]) + '</b></div>').join('') + '</div>' +
+      comparisonActionsHTML(product) +
+      '<div class="nutrient-grid"> + rawNutrients.map(item => '<div class="nutrient-cell"><span>' + escapeHTML(item[0]) + ' / ' + measureUnit + '</span><b>' + escapeHTML(item[1]) + '</b></div>').join('') + '</div>' +
       '<section class="ingredient-section" aria-labelledby="ingredientTitle"><div class="ingredient-heading"><div><h4 id="ingredientTitle">İÇİNDEKİLER</h4><p>Ambalajdaki kaynak sırasına göre düzenlendi.</p></div><span>' + splitIngredients(ingredients).length + ' satır</span></div>' + ingredientsHTML(ingredients) + '</section>' +
       '<div class="detail-footer"><span>' + (isManual ? 'Kaynak: senin ambalajdan girdiğin bilgiler · bağımsız doğrulama yapılmadı.' : 'Veri kaynağı: Open Food Facts · Topluluk tarafından eklenir, eksik/hatalı olabilir.') + '</span>' + (barcode ? '<a class="off-link" href="https://world.openfoodfacts.org/product/' + encodeURIComponent(barcode) + '" target="_blank" rel="noreferrer">Kaynak kaydı ↗</a>' : '') + '</div>' +
     '</div>';
