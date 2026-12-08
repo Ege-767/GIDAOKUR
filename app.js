@@ -551,7 +551,7 @@ function renderPersonalScore() {
     const progress=widget.querySelector('[data-personal-progress]'),list=widget.querySelector('[data-personal-list]');
     const badges=widget.querySelector('[data-personal-badges]'),note=widget.querySelector('[data-personal-note]');
     if(value)value.textContent=average===null?'—':String(average);
-    widget.style.setProperty('--score-pct',String(average||0));
+    widget.style.setProperty('--score-pct',String(average||0)+'%');
     if(level)level.textContent=average===null?'İlk seçimini yap':average<50?'Başlangıç ligi':average<70?'Etiket kaşifi':average<85?'Denge ustası':'Gıdaokur şampiyonu';
     if(count)count.textContent=choices.length+' '+(choices.length===1?'ürün seçildi':'ürün seçildi');
     if(progress){progress.style.width=(average===null?0:average)+'%';if(progress.parentElement)progress.parentElement.setAttribute('aria-valuenow',String(average||0));}
