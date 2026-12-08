@@ -128,7 +128,7 @@ async function appRequest(url, options = {}) {
     const { email, password } = requestBody(options);
     const emailKey = normalizedEmail(email);
     const account = readAccounts().find(item => item.emailKey === emailKey);
-    if (!account || !String(password || '')) throw new Error('E-posta veya şifre hatalı. Bu hesap bu tarayıcıda oluşturulmuş olmalı.');
+    if (!account || !String(password || '')) throw new Error('Bu site adresinde bu e-postayla kayıt bulunamadı ya da şifre hatalı. Farklı bir adres kullandıysan burada ayrı hesap oluşturman gerekir.');
     const digest = await passwordHash(password, account.salt);
     if (!sameHash(digest.hash, account.passwordHash)) throw new Error('E-posta veya şifre hatalı.');
     try { localStorage.setItem(SESSION_KEY, account.emailKey); }
